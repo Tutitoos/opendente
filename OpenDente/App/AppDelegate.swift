@@ -4,7 +4,7 @@ import SwiftUI
 import ServiceManagement
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
@@ -246,12 +246,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.setContentSize(NSSize(width: 840, height: 660))
             window.contentMinSize = NSSize(width: 760, height: 520)
             window.isReleasedWhenClosed = false
+            window.delegate = self
             window.center()
             settingsWindowController = NSWindowController(window: window)
         }
         settingsWindowController?.showWindow(nil)
         settingsWindowController?.window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
+    }
+
+    /// A closed-but-retained settings hierarchy keeps re-rendering on every 2 s battery tick, and on macOS 26
+    /// each render leaks an Observation registration inside SwiftUI (RevealInteractionBridge.observeTapState),
+    /// reaching ~1 GB after days. Dropping the content on close frees them all.
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settingsWindowController?.window else { return }
+        window.delegate = nil
+        window.contentViewController = nil
+        settingsWindowController = nil
     }
 
     private func updateApplicationMenu() {
