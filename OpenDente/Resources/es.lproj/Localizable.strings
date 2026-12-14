@@ -334,6 +334,7 @@
 "Measuring…" = "Midiendo…";
 "No app is drawing noticeable power" = "Ninguna app consume de forma apreciable";
 "Apps" = "Apps";
+"No app used more than 0.1 W in this range." = "Ninguna app superó los 0,1 W en este margen.";
 "Power" = "Potencia";
 "App" = "App";
 "Watts" = "Vatios";

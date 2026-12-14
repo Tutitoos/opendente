@@ -52,6 +52,14 @@ struct AppEnergyHistoryTests {
         #expect(abs(summary.totals[0].wattHours - 10.0 * 600 / 3600) < 1e-9)
     }
 
+    @Test func quietMinutesCountAsRecordedEvenWithoutPoints() {
+        let summary = AppEnergyHistory.summarize(
+            [minute(0, []), minute(1, [])], since: base,
+            until: base.addingTimeInterval(600))
+        #expect(summary.points.isEmpty)
+        #expect(summary.recordedMinutes == 2)
+    }
+
     @Test func stackedFillsQuietBucketsWithZeroSoStepsDoNotBridgeGaps() {
         let minutes = [minute(0, [("big", 10)]), minute(9, [("mid", 4)])]
         let summary = AppEnergyHistory.summarize(

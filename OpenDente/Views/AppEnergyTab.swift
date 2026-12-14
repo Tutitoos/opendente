@@ -46,8 +46,10 @@ struct AppEnergyTab: View {
                     Text(
                         L10n.tr(
                             loading
-                                ? "Measuring…" : "No app power has been recorded in this range yet."
-                        )
+                                ? "Measuring…"
+                                : summary.recordedMinutes > 0
+                                    ? "No app used more than 0.1 W in this range."
+                                    : "No app power has been recorded in this range yet.")
                     )
                     .foregroundStyle(.secondary)
                 } else {

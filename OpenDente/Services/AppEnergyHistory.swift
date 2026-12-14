@@ -58,6 +58,8 @@ struct AppEnergySummary: Equatable, Sendable {
     var totals: [Total] = []
     /// Series in stacking order: biggest consumer first, merged tail last.
     var series: [String] = []
+    /// Minutes with a record, even an empty one, so "nothing recorded" can be told from "nothing above the floor".
+    var recordedMinutes = 0
     var bucketSeconds: TimeInterval = 60
     var bucketCount = 0
     var since = Date.distantPast
@@ -123,6 +125,7 @@ enum AppEnergyHistory {
             totals: ordered.map { .init(app: $0.key, wattHours: $0.value / 3600) },
             series: ordered.map(\.key).filter(series.contains)
                 + (hasOthers ? [AppEnergySummary.otherApps] : []),
+            recordedMinutes: minutes.count,
             bucketSeconds: bucketSeconds,
             bucketCount: Int(ceil(until.timeIntervalSince(since) / bucketSeconds)),
             since: since)

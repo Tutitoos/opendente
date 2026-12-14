@@ -334,6 +334,7 @@
 "Measuring…" = "Measuring…";
 "No app is drawing noticeable power" = "No app is drawing noticeable power";
 "Apps" = "Apps";
+"No app used more than 0.1 W in this range." = "No app used more than 0.1 W in this range.";
 "Power" = "Power";
 "App" = "App";
 "Watts" = "Watts";
