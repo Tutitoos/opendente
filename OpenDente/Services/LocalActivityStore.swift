@@ -83,6 +83,25 @@ actor LocalActivityStore {
         return true
     }
 
+    func append(_ minute: AppEnergyMinute, now: Date = Date()) throws {
+        try prepare()
+        try pruneIfNeeded(now: now)
+        try appendLine(minute, to: partition("apps", at: minute.timestamp))
+    }
+
+    func appEnergy(since: Date, until: Date) throws -> (minutes: [AppEnergyMinute], damagedRecords: Int) {
+        let earliest = max(since, until.addingTimeInterval(-Double(retention.minuteDays) * 86400))
+        var minutes: [AppEnergyMinute] = []
+        var damaged = 0
+        for url in try partitions("apps", since: earliest, until: until) {
+            try Task.checkCancellation()
+            let (rows, skipped): ([AppEnergyMinute], Int) = try readPartition(url)
+            damaged += skipped
+            minutes.append(contentsOf: rows.filter { $0.timestamp >= earliest && $0.timestamp <= until })
+        }
+        return (minutes.sorted { $0.timestamp < $1.timestamp }, damaged)
+    }
+
     func setRetention(_ value: LocalActivityRetention, now: Date = Date()) throws {
         retention = value.validated
         guard isPrepared || files.fileExists(atPath: directory.path) else { return }
@@ -261,6 +280,7 @@ actor LocalActivityStore {
     func clearHistory() throws {
         try removeFolder("minutes")
         try removeFolder("health")
+        try removeFolder("apps")
         healthCache.removeAll()
         isPrepared = false
     }
@@ -273,7 +293,7 @@ actor LocalActivityStore {
 
     func prune(now: Date = Date()) throws {
         guard files.fileExists(atPath: directory.path) else { return }
-        for (folder, days) in [("minutes", retention.minuteDays), ("events", retention.eventDays), ("health", retention.healthDays)] {
+        for (folder, days) in [("minutes", retention.minuteDays), ("apps", retention.minuteDays), ("events", retention.eventDays), ("health", retention.healthDays)] {
             let cutoff = Self.day(now.addingTimeInterval(-Double(days) * 86400))
             for url in try urls(in: folder) {
                 // Unknown names are preserved rather than deleting unrelated files.
@@ -286,7 +306,8 @@ actor LocalActivityStore {
     private func prepare() throws {
         guard !isPrepared else { return }
         for folder in [directory, directory.appendingPathComponent("minutes"),
-                       directory.appendingPathComponent("events"), directory.appendingPathComponent("health")] {
+                       directory.appendingPathComponent("events"), directory.appendingPathComponent("health"),
+                       directory.appendingPathComponent("apps")] {
             try files.createDirectory(at: folder, withIntermediateDirectories: true,
                                       attributes: [.posixPermissions: 0o700])
         }

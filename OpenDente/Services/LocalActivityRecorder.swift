@@ -31,6 +31,7 @@ final class LocalActivityRecorder: ObservableObject {
     static let shared = LocalActivityRecorder()
     @Published private(set) var eventRevision: UInt64 = 0
     @Published private(set) var historyRevision: UInt64 = 0
+    @Published private(set) var appEnergyRevision: UInt64 = 0
     @Published private(set) var storageError: String?
     let store: LocalActivityStore
     private let battery: BatteryService
@@ -39,6 +40,7 @@ final class LocalActivityRecorder: ObservableObject {
     private let preferences: LocalActivityPreferences
     private let now: () -> Date
     private var accumulator = MinuteHistoryAccumulator()
+    private let appEnergy = AppEnergyRecorder()
     private var cancellables = Set<AnyCancellable>()
     private var persistence: Task<Void, Never>?
     private var running = false
@@ -99,6 +101,10 @@ final class LocalActivityRecorder: ObservableObject {
                     self?.record(.init(category: .application, code: "application.wake"))
                 }
             }.store(in: &cancellables)
+        appEnergy.start(store: store) { [weak self] error in
+            self?.storageError = error?.localizedDescription
+            if error == nil { self?.appEnergyRevision &+= 1 }
+        }
         helper.start()
     }
 
@@ -106,6 +112,7 @@ final class LocalActivityRecorder: ObservableObject {
         guard running else { return }
         running = false
         cancellables.removeAll()
+        appEnergy.stop()
         helper.stop()
         flushMinute()
         record(.init(at: now(), category: .application, code: "application.stopped"), deduplicateFor: 0)
@@ -115,6 +122,7 @@ final class LocalActivityRecorder: ObservableObject {
     func flush() async {
         flushMinute()
         await persistence?.value
+        await appEnergy.drain()
     }
 
     func clearHistory() async throws {
@@ -122,6 +130,7 @@ final class LocalActivityRecorder: ObservableObject {
         try await store.clearHistory()
         accumulator = MinuteHistoryAccumulator()
         historyRevision &+= 1
+        appEnergyRevision &+= 1
     }
     func clearEvents() async throws {
         await persistence?.value

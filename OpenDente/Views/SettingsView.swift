@@ -11,6 +11,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     case popover = "Popover"
     case battery = "Battery"
     case history = "History"
+    case apps = "Apps"
     case events = "Event Log"
 
     var id: Self { self }
@@ -23,6 +24,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .popover: "list.bullet"
         case .battery: "battery.100percent"
         case .history: "chart.xyaxis.line"
+        case .apps: "cpu"
         case .events: "list.bullet.rectangle"
         }
     }
@@ -122,6 +124,7 @@ struct SettingsView: View {
         case .popover: PopoverItemsTab(settings: settings)
         case .battery: BatteryInfoTab(charging: charging, settings: settings)
         case .history: HistoryTab()
+        case .apps: AppEnergyTab()
         case .events: EventLogTab()
         }
     }

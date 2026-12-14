@@ -333,6 +333,17 @@
 "Top Apps by Power" = "Apps con más consumo";
 "Measuring…" = "Midiendo…";
 "No app is drawing noticeable power" = "Ninguna app consume de forma apreciable";
+"Apps" = "Apps";
+"Power" = "Potencia";
+"App" = "App";
+"Watts" = "Vatios";
+"Energy by App" = "Energía por app";
+"Other Apps" = "Otras apps";
+"%.2f Wh" = "%.2f Wh";
+"No app power has been recorded in this range yet." = "Todavía no hay consumo de apps registrado en este margen.";
+"No app power was recorded at this time." = "No se registró consumo de apps en este momento.";
+"Hover the chart to see which apps were using power at that moment." = "Pasa el ratón por el gráfico para ver qué apps consumían en ese momento.";
+"Average power of the five apps using the most each minute, stored only on this Mac. Time asleep is not recorded." = "Potencia media de las cinco apps que más consumen cada minuto, guardada solo en este Mac. El tiempo en reposo no se registra.";
 "Temperature" = "Temperatura";
 "Test" = "Prueba";
 "The capacity ratio uses full charge capacity and design capacity. It can differ from the maximum capacity reported by macOS." = "La relación de capacidad utiliza la carga completa y la capacidad de diseño. Puede diferir de la capacidad máxima indicada por macOS.";

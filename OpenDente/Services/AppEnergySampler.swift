@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-struct AppEnergyUsage: Identifiable, Equatable, Sendable {
+struct AppEnergyUsage: Identifiable, Equatable, Sendable, Codable {
     let name: String
     let watts: Double
     var id: String { name }
@@ -15,23 +15,35 @@ enum AppEnergy {
         let app: String
     }
 
-    /// Watts per app over `interval`. Processes present in only one sample (started or exited between
-    /// readings) are ignored, as are counters that went backwards (pid reuse).
+    /// Joules per app between two samples. Processes present in only one sample (started or exited
+    /// between readings) are ignored, as are counters that went backwards (pid reuse).
+    static func joules(previous: [pid_t: Sample], current: [pid_t: Sample]) -> [String: Double] {
+        var joules: [String: Double] = [:]
+        for (pid, now) in current {
+            guard let before = previous[pid], now.nanojoules >= before.nanojoules else { continue }
+            joules[now.app, default: 0] += Double(now.nanojoules - before.nanojoules) / 1e9
+        }
+        return joules
+    }
+
+    static func ranked(
+        joules: [String: Double], interval: TimeInterval, limit: Int,
+        minimumWatts: Double = 0.1
+    ) -> [AppEnergyUsage] {
+        guard interval > 0 else { return [] }
+        return joules.map { AppEnergyUsage(name: $0.key, watts: $0.value / interval) }
+            .filter { $0.watts >= minimumWatts }
+            .sorted { $0.watts != $1.watts ? $0.watts > $1.watts : $0.name < $1.name }
+            .prefix(limit).map { $0 }
+    }
+
     static func top(
         previous: [pid_t: Sample], current: [pid_t: Sample], interval: TimeInterval,
         limit: Int, minimumWatts: Double = 0.1
     ) -> [AppEnergyUsage] {
-        guard interval > 0 else { return [] }
-        var watts: [String: Double] = [:]
-        for (pid, now) in current {
-            guard let before = previous[pid], now.nanojoules >= before.nanojoules else { continue }
-            watts[now.app, default: 0] +=
-                Double(now.nanojoules - before.nanojoules) / 1e9 / interval
-        }
-        return watts.filter { $0.value >= minimumWatts }
-            .map { AppEnergyUsage(name: $0.key, watts: $0.value) }
-            .sorted { $0.watts != $1.watts ? $0.watts > $1.watts : $0.name < $1.name }
-            .prefix(limit).map { $0 }
+        ranked(
+            joules: joules(previous: previous, current: current), interval: interval, limit: limit,
+            minimumWatts: minimumWatts)
     }
 
     /// Helpers live inside their app's bundle (`Chrome.app/…/Chrome Helper.app/…`), so the outermost

@@ -333,6 +333,17 @@
 "Top Apps by Power" = "Top Apps by Power";
 "Measuring…" = "Measuring…";
 "No app is drawing noticeable power" = "No app is drawing noticeable power";
+"Apps" = "Apps";
+"Power" = "Power";
+"App" = "App";
+"Watts" = "Watts";
+"Energy by App" = "Energy by App";
+"Other Apps" = "Other apps";
+"%.2f Wh" = "%.2f Wh";
+"No app power has been recorded in this range yet." = "No app power has been recorded in this range yet.";
+"No app power was recorded at this time." = "No app power was recorded at this time.";
+"Hover the chart to see which apps were using power at that moment." = "Hover the chart to see which apps were using power at that moment.";
+"Average power of the five apps using the most each minute, stored only on this Mac. Time asleep is not recorded." = "Average power of the five apps using the most each minute, stored only on this Mac. Time asleep is not recorded.";
 "Temperature" = "Temperature";
 "Test" = "Test";
 "The capacity ratio uses full charge capacity and design capacity. It can differ from the maximum capacity reported by macOS." = "The capacity ratio uses full charge capacity and design capacity. It can differ from the maximum capacity reported by macOS.";
