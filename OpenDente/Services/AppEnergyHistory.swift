@@ -8,6 +8,8 @@ struct AppEnergyMinute: Codable, Equatable, Sendable {
     /// written before they were stored, which then contribute no "Rest of Mac".
     var systemWatts: Double?
     var appsWatts: Double?
+    /// Unplugged for most of the minute. Only those minutes drain the battery, so savings use only them.
+    var onBattery: Bool?
 
     /// Power no readable app accounts for: display, radios, storage and the root/system services macOS hides.
     var restWatts: Double? {
@@ -24,11 +26,13 @@ struct AppEnergyMinuteAccumulator {
     private var seconds: TimeInterval = 0
     private var systemWattSeconds: Double = 0
     private var systemSeconds: TimeInterval = 0
+    private var batterySeconds: TimeInterval = 0
+    private var powerSourceSeconds: TimeInterval = 0
 
     /// Returns the previous minute's record when `date` starts a new minute.
     mutating func add(
         joules deltas: [String: Double], interval: TimeInterval, at date: Date,
-        systemWatts: Double? = nil
+        systemWatts: Double? = nil, onBattery: Bool? = nil
     ) -> AppEnergyMinute? {
         let start = Date(timeIntervalSince1970: floor(date.timeIntervalSince1970 / 60) * 60)
         let finished = minute.map { $0 != start } == true ? flush() : nil
@@ -38,6 +42,10 @@ struct AppEnergyMinuteAccumulator {
         if let systemWatts, systemWatts > 0 {
             systemWattSeconds += systemWatts * interval
             systemSeconds += interval
+        }
+        if let onBattery {
+            powerSourceSeconds += interval
+            if onBattery { batterySeconds += interval }
         }
         return finished
     }
@@ -49,6 +57,8 @@ struct AppEnergyMinuteAccumulator {
             seconds = 0
             systemWattSeconds = 0
             systemSeconds = 0
+            batterySeconds = 0
+            powerSourceSeconds = 0
         }
         guard let minute, seconds > 0 else { return nil }
         return AppEnergyMinute(
@@ -56,7 +66,8 @@ struct AppEnergyMinuteAccumulator {
             apps: AppEnergy.ranked(
                 joules: joules, interval: seconds, limit: Self.appsPerMinute),
             systemWatts: systemSeconds > 0 ? systemWattSeconds / systemSeconds : nil,
-            appsWatts: joules.values.reduce(0, +) / seconds)
+            appsWatts: joules.values.reduce(0, +) / seconds,
+            onBattery: powerSourceSeconds > 0 ? batterySeconds * 2 > powerSourceSeconds : nil)
     }
 }
 
@@ -165,6 +176,12 @@ enum AppEnergyHistory {
     }
 }
 
+/// What the recorder reads from the rest of the app at each sampling tick.
+struct AppEnergyContext: Sendable {
+    var systemWatts: Double?
+    var onBattery: Bool?
+}
+
 /// Records per-minute app energy for as long as it runs. A gap far longer than the sampling period
 /// means the Mac slept, so that interval is dropped rather than billed to whichever app woke first.
 @MainActor
@@ -175,7 +192,8 @@ final class AppEnergyRecorder {
     private var draining: Task<Void, Never>?
 
     func start(
-        store: LocalActivityStore, systemWatts: @escaping @MainActor () -> Double?,
+        store: LocalActivityStore, context: @escaping @MainActor () -> AppEnergyContext,
+        onMinute: @escaping @MainActor (AppEnergyMinute) -> Void,
         report: @escaping @MainActor (Error?) -> Void
     ) {
         guard task == nil else { return }
@@ -187,6 +205,7 @@ final class AppEnergyRecorder {
                 guard let minute else { return }
                 do {
                     try await store.append(minute)
+                    await onMinute(minute)
                     await report(nil)
                 } catch { await report(error) }
             }
@@ -195,13 +214,15 @@ final class AppEnergyRecorder {
                 let current = await Task.detached { AppEnergy.readAll() }.value
                 let now = Date()
                 let interval = now.timeIntervalSince(previousTime)
+                let sample = await context()
                 if interval <= 0 || interval > Self.maximumGap {
                     await persist(accumulator.flush())
                 } else {
                     await persist(
                         accumulator.add(
                             joules: AppEnergy.joules(previous: previous, current: current),
-                            interval: interval, at: now, systemWatts: systemWatts()))
+                            interval: interval, at: now, systemWatts: sample.systemWatts,
+                            onBattery: sample.onBattery))
                 }
                 previous = current
                 previousTime = now

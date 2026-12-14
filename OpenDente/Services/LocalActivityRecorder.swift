@@ -41,6 +41,7 @@ final class LocalActivityRecorder: ObservableObject {
     private let now: () -> Date
     private var accumulator = MinuteHistoryAccumulator()
     private let appEnergy = AppEnergyRecorder()
+    private var heavyApps = HeavyAppMonitor()
     private var cancellables = Set<AnyCancellable>()
     private var persistence: Task<Void, Never>?
     private var running = false
@@ -102,7 +103,14 @@ final class LocalActivityRecorder: ObservableObject {
                 }
             }.store(in: &cancellables)
         appEnergy.start(
-            store: store, systemWatts: { [battery] in battery.batteryState.systemPower }
+            store: store,
+            context: { [battery] in
+                let state = battery.batteryState
+                return AppEnergyContext(
+                    systemWatts: state.systemPower,
+                    onBattery: state.hasValidBatteryReading ? !state.isPluggedIn : nil)
+            },
+            onMinute: { [weak self] in self?.checkHeavyApps($0) }
         ) { [weak self] error in
             self?.storageError = error?.localizedDescription
             if error == nil { self?.appEnergyRevision &+= 1 }
@@ -138,6 +146,14 @@ final class LocalActivityRecorder: ObservableObject {
         await persistence?.value
         try await store.clearEvents()
         eventRevision &+= 1
+    }
+
+    private func checkHeavyApps(_ minute: AppEnergyMinute) {
+        let settings = AppSettings.shared
+        guard settings.showNotifications, settings.notifyHeavyApp else { return }
+        for alert in heavyApps.observe(minute, thresholdWatts: Double(settings.heavyAppWatts)) {
+            NotificationService.shared.sendHeavyApp(alert, settings: settings)
+        }
     }
 
     private var lastLimit: Int?

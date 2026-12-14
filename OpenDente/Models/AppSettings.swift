@@ -211,6 +211,20 @@ final class AppSettings: ObservableObject {
         set { objectWillChange.send(); defaults.set(newValue, forKey: "notifyLongPlugged") }
     }
 
+    var notifyHeavyApp: Bool {
+        get { defaults.object(forKey: "notifyHeavyApp") as? Bool ?? true }
+        set { objectWillChange.send(); defaults.set(newValue, forKey: "notifyHeavyApp") }
+    }
+
+    /// Watts an app must stay above for five minutes on battery to trigger a notice (5-60).
+    var heavyAppWatts: Int {
+        get {
+            let v = defaults.integer(forKey: "heavyAppWatts")
+            return v == 0 ? 15 : min(60, max(5, v))
+        }
+        set { objectWillChange.send(); defaults.set(min(60, max(5, newValue)), forKey: "heavyAppWatts") }
+    }
+
     /// Start of the current plug-in session and whether its notice was sent; survives relaunch.
     var pluggedSince: Date? {
         get { (defaults.object(forKey: "pluggedSince") as? Double).map(Date.init(timeIntervalSince1970:)) }

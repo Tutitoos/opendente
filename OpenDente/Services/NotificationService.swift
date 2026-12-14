@@ -142,6 +142,23 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// One notice per call; `HeavyAppMonitor` owns the per-app cooldown, so no `lastEvent` dedup here.
+    func sendHeavyApp(_ alert: HeavyAppMonitor.Alert, settings: AppSettings) {
+        guard settings.showNotifications, settings.notifyHeavyApp else { return }
+        let content = UNMutableNotificationContent()
+        content.title = L10n.tr("High Power Use")
+        content.body = L10n.format("%@ has used about %d W for %d minutes on battery.",
+                                   alert.name, Int(alert.watts.rounded()), alert.minutes)
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: "com.opendente.heavyApp.\(alert.name)", content: content, trigger: nil)
+        sender.add(request) { error in
+            if let error {
+                log.error("Failed to deliver notification: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
     func clearLastEvent() {
         deliveryGeneration += 1
         lastEvent = nil

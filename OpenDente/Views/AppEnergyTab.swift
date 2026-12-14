@@ -21,6 +21,7 @@ struct AppEnergyTab: View {
     @ObservedObject private var recorder = LocalActivityRecorder.shared
     @State private var range = AppEnergyRange.day
     @State private var summary = AppEnergySummary()
+    @State private var insights = AppEnergyInsights()
     @State private var selection: Date?
     @State private var loading = false
     @State private var error: String?
@@ -41,6 +42,8 @@ struct AppEnergyTab: View {
                 Picker(L10n.tr("Range"), selection: $range) {
                     ForEach(AppEnergyRange.allCases) { Text($0.title).tag($0) }
                 }.pickerStyle(.segmented)
+
+                savingsCard
 
                 if summary.points.isEmpty {
                     Text(
@@ -150,6 +153,61 @@ struct AppEnergyTab: View {
         }
     }
 
+    private var savingsCard: some View {
+        GroupBox(L10n.tr("Battery Savings")) {
+            VStack(alignment: .leading, spacing: 6) {
+                if !insights.hasEnoughData {
+                    Text(
+                        L10n.format(
+                            "Not enough time on battery yet: %d of %d minutes.",
+                            insights.batteryMinutes, AppEnergyInsights.minimumMinutes)
+                    )
+                    .foregroundStyle(.secondary)
+                } else {
+                    if let hours = insights.hoursOnFullBattery {
+                        Text(
+                            L10n.format(
+                                "On battery, a full charge lasts about %@ at %.1f W on average.",
+                                duration(hours), insights.averageWatts))
+                    }
+                    ForEach(insights.savings) { saving in
+                        Text(
+                            L10n.format(
+                                "Without %@: about %@ more per charge.", saving.app,
+                                duration(saving.extraHours)))
+                    }
+                    ForEach(Array(insights.tips.enumerated()), id: \.offset) { _, tip in
+                        Label(tipText(tip), systemImage: "lightbulb").foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .font(.callout)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(4)
+        }
+    }
+
+    private func tipText(_ tip: AppEnergyInsights.Tip) -> String {
+        switch tip {
+        case .dimDisplay:
+            L10n.tr(
+                "Most of the power goes to the display and hardware, not apps. Lowering brightness saves the most."
+            )
+        case .dominantApp(let name, let share):
+            L10n.format(
+                "%@ accounts for %d%% of app power on battery.", name, Int((share * 100).rounded()))
+        case .lowPowerMode:
+            L10n.tr("Turn on Low Power Mode in System Settings > Battery to cut consumption.")
+        }
+    }
+
+    private func duration(_ hours: Double) -> String {
+        Duration.seconds(Int((hours * 3600).rounded()))
+            .formatted(
+                .units(allowed: [.hours, .minutes], width: .abbreviated, maximumUnitCount: 2)
+                    .locale(L10n.locale))
+    }
+
     private func label(_ app: String) -> String {
         app == AppEnergySummary.otherApps || app == AppEnergySummary.restOfMac ? L10n.tr(app) : app
     }
@@ -177,6 +235,10 @@ struct AppEnergyTab: View {
             summary = await Task.detached {
                 AppEnergyHistory.summarize(result.minutes, since: since, until: until)
             }.value
+            let battery = BatteryService.shared.batteryState
+            insights = AppEnergyInsights.analyze(
+                result.minutes, capacityWh: battery.fullChargeWattHours,
+                lowPowerModeEnabled: battery.isLowPowerModeEnabled)
             damaged = result.damagedRecords
             error = nil
             lastRange = selectedRange

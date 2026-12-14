@@ -358,6 +358,14 @@ struct NotificationsTab: View {
                     Stepper(L10n.format("After %d hours at the limit", settings.longPluggedHours),
                             value: $settings.longPluggedHours, in: 1...72)
                 }
+                Toggle(L10n.tr("Apps Using a Lot of Power"), isOn: $settings.notifyHeavyApp)
+                if settings.notifyHeavyApp {
+                    Picker(L10n.tr("Alert when an app stays above"), selection: $settings.heavyAppWatts) {
+                        ForEach([10, 15, 20, 30, 45], id: \.self) {
+                            Text(L10n.format("%d W for 5 minutes", $0)).tag($0)
+                        }
+                    }
+                }
             }
             .disabled(!settings.showNotifications)
 

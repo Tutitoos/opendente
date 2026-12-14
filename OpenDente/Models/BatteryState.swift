@@ -108,6 +108,13 @@ struct BatteryState: Equatable {
     var isLowPowerModeEnabled: Bool = false
 
     // MARK: - Computed
+    /// Energy of a full charge: full-charge mAh times the live pack voltage. An estimate for battery-life
+    /// projections, since the voltage drifts with charge level.
+    var fullChargeWattHours: Double? {
+        guard let full = maxCapacity, full > 0, let voltage, voltage > 0 else { return nil }
+        return Double(full) / 1000 * voltage
+    }
+
     var healthPercentage: Double? {
         guard let max = maxCapacity, let design = designCapacity,
               Self.validCapacityPair(full: max, design: design) else { return nil }
