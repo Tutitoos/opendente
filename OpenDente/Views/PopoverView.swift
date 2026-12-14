@@ -122,6 +122,12 @@ struct PopoverView: View {
 
             Divider()
 
+            TopAppsEnergyView()
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+
+            Divider()
+
             bottomBar
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)

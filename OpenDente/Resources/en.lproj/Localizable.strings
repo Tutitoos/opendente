@@ -330,6 +330,9 @@
 "System Charge Limit Active" = "System Charge Limit Active";
 "System Limit Active" = "System Limit Active";
 "System Power" = "System Power";
+"Top Apps by Power" = "Top Apps by Power";
+"Measuring…" = "Measuring…";
+"No app is drawing noticeable power" = "No app is drawing noticeable power";
 "Temperature" = "Temperature";
 "Test" = "Test";
 "The capacity ratio uses full charge capacity and design capacity. It can differ from the maximum capacity reported by macOS." = "The capacity ratio uses full charge capacity and design capacity. It can differ from the maximum capacity reported by macOS.";

@@ -330,6 +330,9 @@
 "System Charge Limit Active" = "Límite de carga del sistema activo";
 "System Limit Active" = "Límite del sistema activo";
 "System Power" = "Potencia del sistema";
+"Top Apps by Power" = "Apps con más consumo";
+"Measuring…" = "Midiendo…";
+"No app is drawing noticeable power" = "Ninguna app consume de forma apreciable";
 "Temperature" = "Temperatura";
 "Test" = "Prueba";
 "The capacity ratio uses full charge capacity and design capacity. It can differ from the maximum capacity reported by macOS." = "La relación de capacidad utiliza la carga completa y la capacidad de diseño. Puede diferir de la capacidad máxima indicada por macOS.";
