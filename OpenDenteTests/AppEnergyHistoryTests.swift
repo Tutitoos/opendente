@@ -25,7 +25,8 @@ struct AppEnergyHistoryTests {
                 == nil)
         // 200 J over 10 s = 20 W; Mail's 0.1 W average is exactly at the floor and kept.
         let finished = accumulator.add(joules: [:], interval: 5, at: base.addingTimeInterval(65))
-        #expect(finished == minute(0, [("rustc", 20), ("Mail", 0.1)]))
+        #expect(finished?.apps == minute(0, [("rustc", 20), ("Mail", 0.1)]).apps)
+        #expect(finished?.systemWatts == nil)
     }
 
     @Test func accumulatorKeepsOnlyTheTopFiveAndDropsQuietApps() {
@@ -50,6 +51,42 @@ struct AppEnergyHistoryTests {
         #expect(first.map(\.watts) == [10, 4, 1])
         #expect(summary.totals.map(\.app) == ["big", "mid", "small"])
         #expect(abs(summary.totals[0].wattHours - 10.0 * 600 / 3600) < 1e-9)
+    }
+
+    @Test func restOfMacIsSystemPowerMinusEveryReadableAppAndStaysOutOfTheTopLimit() {
+        var accumulator = AppEnergyMinuteAccumulator()
+        // 10 s: rustc 30 W and a 2 W tail app, system 40 W: 8 W belongs to nothing readable.
+        _ = accumulator.add(
+            joules: ["rustc": 300, "tail": 20], interval: 10, at: base.addingTimeInterval(10),
+            systemWatts: 40)
+        let record = accumulator.flush()
+        #expect(record?.appsWatts == 32)
+        #expect(record?.systemWatts == 40)
+        #expect(record?.restWatts == 8)
+
+        let summary = AppEnergyHistory.summarize(
+            [record!], since: base, until: base.addingTimeInterval(600),
+            buckets: 2, seriesLimit: 1)
+        // The rest never competes for one of the `seriesLimit` app slots.
+        #expect(
+            summary.series == ["rustc", AppEnergySummary.otherApps, AppEnergySummary.restOfMac])
+        #expect(
+            summary.apps(at: base).map(\.app) == [
+                "rustc", AppEnergySummary.restOfMac, AppEnergySummary.otherApps,
+            ])
+        #expect(
+            abs(
+                summary.totals.first { $0.app == AppEnergySummary.restOfMac }!.wattHours - 8.0 * 60
+                    / 3600) < 1e-9)
+    }
+
+    @Test func recordsWithoutSystemPowerContributeNoRest() {
+        let old = minute(0, [("big", 10)])
+        #expect(old.restWatts == nil)
+        #expect(
+            !AppEnergyHistory.summarize([old], since: base, until: base.addingTimeInterval(600))
+                .series
+                .contains(AppEnergySummary.restOfMac))
     }
 
     @Test func quietMinutesCountAsRecordedEvenWithoutPoints() {

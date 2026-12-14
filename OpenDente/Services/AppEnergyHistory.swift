@@ -4,6 +4,16 @@ import Foundation
 struct AppEnergyMinute: Codable, Equatable, Sendable {
     let timestamp: Date
     let apps: [AppEnergyUsage]
+    /// Whole-Mac draw and the sum over every readable app, both averaged over the minute. Absent in records
+    /// written before they were stored, which then contribute no "Rest of Mac".
+    var systemWatts: Double?
+    var appsWatts: Double?
+
+    /// Power no readable app accounts for: display, radios, storage and the root/system services macOS hides.
+    var restWatts: Double? {
+        guard let systemWatts, let appsWatts else { return nil }
+        return max(0, systemWatts - appsWatts)
+    }
 }
 
 /// Folds short energy readings into per-minute records. A reading belongs to the minute it ended in.
@@ -12,16 +22,23 @@ struct AppEnergyMinuteAccumulator {
     private var minute: Date?
     private var joules: [String: Double] = [:]
     private var seconds: TimeInterval = 0
+    private var systemWattSeconds: Double = 0
+    private var systemSeconds: TimeInterval = 0
 
     /// Returns the previous minute's record when `date` starts a new minute.
-    mutating func add(joules deltas: [String: Double], interval: TimeInterval, at date: Date)
-        -> AppEnergyMinute?
-    {
+    mutating func add(
+        joules deltas: [String: Double], interval: TimeInterval, at date: Date,
+        systemWatts: Double? = nil
+    ) -> AppEnergyMinute? {
         let start = Date(timeIntervalSince1970: floor(date.timeIntervalSince1970 / 60) * 60)
         let finished = minute.map { $0 != start } == true ? flush() : nil
         minute = start
         seconds += interval
         for (app, value) in deltas { joules[app, default: 0] += value }
+        if let systemWatts, systemWatts > 0 {
+            systemWattSeconds += systemWatts * interval
+            systemSeconds += interval
+        }
         return finished
     }
 
@@ -30,12 +47,16 @@ struct AppEnergyMinuteAccumulator {
             minute = nil
             joules = [:]
             seconds = 0
+            systemWattSeconds = 0
+            systemSeconds = 0
         }
         guard let minute, seconds > 0 else { return nil }
         return AppEnergyMinute(
             timestamp: minute,
             apps: AppEnergy.ranked(
-                joules: joules, interval: seconds, limit: Self.appsPerMinute))
+                joules: joules, interval: seconds, limit: Self.appsPerMinute),
+            systemWatts: systemSeconds > 0 ? systemWattSeconds / systemSeconds : nil,
+            appsWatts: joules.values.reduce(0, +) / seconds)
     }
 }
 
@@ -54,6 +75,7 @@ struct AppEnergySummary: Equatable, Sendable {
     }
 
     static let otherApps = "Other Apps"
+    static let restOfMac = "Rest of Mac"
     var points: [Point] = []
     var totals: [Total] = []
     /// Series in stacking order: biggest consumer first, merged tail last.
@@ -96,8 +118,10 @@ enum AppEnergyHistory {
         let bucketSeconds = max(
             60, ceil(until.timeIntervalSince(since) / Double(buckets) / 60) * 60)
         var totals: [String: Double] = [:]
+        var restJoules = 0.0
         for minute in minutes {
             for app in minute.apps { totals[app.name, default: 0] += app.watts * 60 }
+            restJoules += (minute.restWatts ?? 0) * 60
         }
         let series = Set(
             totals.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
@@ -110,6 +134,9 @@ enum AppEnergyHistory {
                     series.contains(app.name) ? app.name : AppEnergySummary.otherApps,
                     default: 0] += app.watts * 60
             }
+            if let rest = minute.restWatts, rest > 0 {
+                perBucket[index, default: [:]][AppEnergySummary.restOfMac, default: 0] += rest * 60
+            }
         }
         let points = perBucket.sorted { $0.key < $1.key }.flatMap { index, apps in
             apps.sorted { $0.key < $1.key }.map {
@@ -120,11 +147,17 @@ enum AppEnergyHistory {
         }
         let ordered = totals.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
         let hasOthers = points.contains { $0.app == AppEnergySummary.otherApps }
+        let hasRest = restJoules > 0
+        let allTotals =
+            (ordered.map { ($0.key, $0.value) }
+            + (hasRest ? [(AppEnergySummary.restOfMac, restJoules)] : []))
+            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
         return AppEnergySummary(
             points: points,
-            totals: ordered.map { .init(app: $0.key, wattHours: $0.value / 3600) },
+            totals: allTotals.map { .init(app: $0.0, wattHours: $0.1 / 3600) },
             series: ordered.map(\.key).filter(series.contains)
-                + (hasOthers ? [AppEnergySummary.otherApps] : []),
+                + (hasOthers ? [AppEnergySummary.otherApps] : [])
+                + (hasRest ? [AppEnergySummary.restOfMac] : []),
             recordedMinutes: minutes.count,
             bucketSeconds: bucketSeconds,
             bucketCount: Int(ceil(until.timeIntervalSince(since) / bucketSeconds)),
@@ -141,7 +174,10 @@ final class AppEnergyRecorder {
     private var task: Task<Void, Never>?
     private var draining: Task<Void, Never>?
 
-    func start(store: LocalActivityStore, report: @escaping @MainActor (Error?) -> Void) {
+    func start(
+        store: LocalActivityStore, systemWatts: @escaping @MainActor () -> Double?,
+        report: @escaping @MainActor (Error?) -> Void
+    ) {
         guard task == nil else { return }
         task = Task {
             var accumulator = AppEnergyMinuteAccumulator()
@@ -165,7 +201,7 @@ final class AppEnergyRecorder {
                     await persist(
                         accumulator.add(
                             joules: AppEnergy.joules(previous: previous, current: current),
-                            interval: interval, at: now))
+                            interval: interval, at: now, systemWatts: systemWatts()))
                 }
                 previous = current
                 previousTime = now

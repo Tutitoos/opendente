@@ -107,6 +107,7 @@ struct AppEnergyTab: View {
                 RuleMark(x: .value(L10n.tr("Time"), selection)).foregroundStyle(.secondary)
             }
         }
+        .chartForegroundStyleScale(domain: summary.series.map(label), range: seriesColors)
         .chartYAxisLabel(L10n.tr("Watts"))
         .chartXSelection(value: $selection)
         .frame(height: 260)
@@ -140,7 +141,7 @@ struct AppEnergyTab: View {
             VStack(spacing: 6) {
                 ForEach(summary.totals.prefix(10)) { total in
                     HStack {
-                        Text(total.app).foregroundStyle(.secondary).lineLimit(1)
+                        Text(label(total.app)).foregroundStyle(.secondary).lineLimit(1)
                         Spacer()
                         Text(L10n.format("%.2f Wh", total.wattHours)).monospacedDigit()
                     }.font(.callout)
@@ -150,7 +151,18 @@ struct AppEnergyTab: View {
     }
 
     private func label(_ app: String) -> String {
-        app == AppEnergySummary.otherApps ? L10n.tr(app) : app
+        app == AppEnergySummary.otherApps || app == AppEnergySummary.restOfMac ? L10n.tr(app) : app
+    }
+
+    /// The Mac's remaining draw is usually several times any single app, so it stays a neutral backdrop.
+    private var seriesColors: [Color] {
+        let palette: [Color] = [.blue, .green, .orange, .purple, .pink, .teal, .yellow]
+        var next = 0
+        return summary.series.map { app in
+            if app == AppEnergySummary.restOfMac { return Color.gray.opacity(0.45) }
+            defer { next += 1 }
+            return palette[next % palette.count]
+        }
     }
 
     private func reload() async {

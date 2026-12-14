@@ -340,6 +340,7 @@
 "Watts" = "Vatios";
 "Energy by App" = "Energía por app";
 "Other Apps" = "Otras apps";
+"Rest of Mac" = "Resto del Mac (pantalla, servicios, sistema)";
 "%.2f Wh" = "%.2f Wh";
 "No app power has been recorded in this range yet." = "Todavía no hay consumo de apps registrado en este margen.";
 "No app power was recorded at this time." = "No se registró consumo de apps en este momento.";

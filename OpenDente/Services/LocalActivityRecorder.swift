@@ -101,7 +101,9 @@ final class LocalActivityRecorder: ObservableObject {
                     self?.record(.init(category: .application, code: "application.wake"))
                 }
             }.store(in: &cancellables)
-        appEnergy.start(store: store) { [weak self] error in
+        appEnergy.start(
+            store: store, systemWatts: { [battery] in battery.batteryState.systemPower }
+        ) { [weak self] error in
             self?.storageError = error?.localizedDescription
             if error == nil { self?.appEnergyRevision &+= 1 }
         }

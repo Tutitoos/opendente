@@ -340,6 +340,7 @@
 "Watts" = "Watts";
 "Energy by App" = "Energy by App";
 "Other Apps" = "Other apps";
+"Rest of Mac" = "Rest of Mac (display, services, system)";
 "%.2f Wh" = "%.2f Wh";
 "No app power has been recorded in this range yet." = "No app power has been recorded in this range yet.";
 "No app power was recorded at this time." = "No app power was recorded at this time.";
