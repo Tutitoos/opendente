@@ -36,8 +36,7 @@ struct ActivityChartHistory: Sendable {
 /// Small daily append-only partitions avoid rewriting the retained history on each poll.
 /// The actor owns file handles and serializes append/query/delete operations.
 actor LocalActivityStore {
-    static let defaultDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("OpenDente/Activity", isDirectory: true)
+    static let defaultDirectory = AppDataLocation.root().appendingPathComponent("Activity", isDirectory: true)
     static let eventDisplayLimit = 2_000
     static let maximumPartitionBytes = 8 * 1_024 * 1_024
 

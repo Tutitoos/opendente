@@ -441,6 +441,7 @@
 "unknown native feature state2" = "estado nativo de función 2 desconocido";
 "Mac Entered Sleep" = "El Mac ha entrado en reposo";
 "Mac Woke from Sleep" = "El Mac ha salido del reposo";
+"Event Log Cleared" = "Registro de eventos borrado";
 "Technical Details" = "Detalles técnicos";
 "Waiting for Native Full-charge Override to End" = "Esperando a que termine la carga completa temporal de macOS";
 "Usual Limit" = "Límite habitual";

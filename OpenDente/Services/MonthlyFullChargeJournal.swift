@@ -28,9 +28,7 @@ struct FileMonthlyFullChargeJournal: MonthlyFullChargeJournal {
     private let filename = "monthly-charge-cycle.json"
 
     static var applicationSupport: Self {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
-        return Self(directory: support.appendingPathComponent("OpenDente/Charging", isDirectory: true))
+        Self(directory: AppDataLocation.root().appendingPathComponent("Charging", isDirectory: true))
     }
 
     private func systemError(_ operation: String, _ code: Int32 = errno) -> MonthlyChargeJournalError {

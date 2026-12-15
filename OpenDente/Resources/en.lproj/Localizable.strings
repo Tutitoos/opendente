@@ -441,6 +441,7 @@
 "unknown native feature state2" = "unknown native feature state2";
 "Mac Entered Sleep" = "Mac Entered Sleep";
 "Mac Woke from Sleep" = "Mac Woke from Sleep";
+"Event Log Cleared" = "Event Log Cleared";
 "Technical Details" = "Technical Details";
 "Waiting for Native Full-charge Override to End" = "Waiting for Native Full-charge Override to End";
 "Usual Limit" = "Usual Limit";

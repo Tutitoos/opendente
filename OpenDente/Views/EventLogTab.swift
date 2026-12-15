@@ -39,6 +39,7 @@ extension LocalActivityEvent {
         switch code {
         case "application.started": return tr("OpenDente Started")
         case "application.stopped": return tr("OpenDente Stopped")
+        case "activity.eventsCleared": return tr("Event Log Cleared")
         case "application.sleep": return tr("Mac Entered Sleep")
         case "application.wake": return tr("Mac Woke from Sleep")
         case "charging.sourceChanged": return tr(values["ac"] == "true" ? "Switched to AC power" : "Switched to battery power")

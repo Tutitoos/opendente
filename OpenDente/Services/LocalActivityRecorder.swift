@@ -145,7 +145,8 @@ final class LocalActivityRecorder: ObservableObject {
     func clearEvents() async throws {
         await persistence?.value
         try await store.clearEvents()
-        eventRevision &+= 1
+        // The log would otherwise be empty with no hint that someone cleared it.
+        record(.init(at: now(), category: .application, code: "activity.eventsCleared"), deduplicateFor: 0)
     }
 
     private func checkHeavyApps(_ minute: AppEnergyMinute) {

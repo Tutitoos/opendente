@@ -98,7 +98,7 @@ final class AppEnergySampler: ObservableObject {
             let elapsed = previousTime.duration(to: now)
             let seconds =
                 Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
-            top = AppEnergy.top(previous: previous, current: current, interval: seconds, limit: 5)
+            top = AppEnergy.top(previous: previous, current: current, interval: seconds, limit: 3)
             isMeasuring = false
             previous = current
             previousTime = now
